@@ -1,0 +1,257 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USERS
+// ============================================
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  displayName     String?   @map("display_name")
+  avatarUrl       String?   @map("avatar_url")
+  tier            Tier      @default(FREE)
+  exportsToday    Int       @default(0) @map("exports_today")
+  exportsResetAt  DateTime? @map("exports_reset_at")
+  storageUsedBytes BigInt   @default(0) @map("storage_used_bytes")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  projects        Project[]
+  clips           Clip[]
+  jobs            Job[]
+  exports         Export[]
+  captionStyles   CaptionStyle[]
+  usageLogs       UsageLog[]
+
+  @@map("users")
+}
+
+enum Tier {
+  FREE
+  PRO
+  BUSINESS
+}
+
+// ============================================
+// PROJECTS
+// ============================================
+
+model Project {
+  id              String        @id @default(uuid())
+  userId          String        @map("user_id")
+  title           String        @default("Untitled Project")
+  sourceType      SourceType    @map("source_type")
+  sourceUrl       String?       @map("source_url")
+  originalKey     String?       @map("original_key")
+  proxyKey        String?       @map("proxy_key")
+  durationSeconds Float?        @map("duration_seconds")
+  width           Int?
+  height          Int?
+  fps             Float?
+  fileSizeBytes   BigInt?       @map("file_size_bytes")
+  status          ProjectStatus @default(PENDING)
+  errorMessage    String?       @map("error_message")
+  thumbnailKey    String?       @map("thumbnail_key")
+  metadata        Json?
+  deleteAt        DateTime?     @map("delete_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clips           Clip[]
+  jobs            Job[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([deleteAt])
+  @@map("projects")
+}
+
+enum SourceType {
+  UPLOAD
+  URL
+}
+
+enum ProjectStatus {
+  PENDING
+  DOWNLOADING
+  PROCESSING
+  READY
+  ERROR
+}
+
+// ============================================
+// CLIPS
+// ============================================
+
+model Clip {
+  id            String   @id @default(uuid())
+  projectId     String   @map("project_id")
+  userId        String?  @map("user_id")
+  name          String?
+  title         String?
+  startTime     Float    @map("start_time")
+  endTime       Float    @map("end_time")
+  aspectRatio   String   @default("9:16") @map("aspect_ratio")
+  cropX         Float    @default(0.5) @map("crop_x")
+  cropY         Float    @default(0.5) @map("crop_y")
+  zoom          Float    @default(1.0)
+  orderIndex    Int      @default(0) @map("order_index")
+  outputData    Json?    @map("output_data")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  captions      Caption[]
+  exports       Export[]
+  jobs          Job[]
+
+  @@index([projectId])
+  @@map("clips")
+}
+
+// ============================================
+// CAPTIONS
+// ============================================
+
+model Caption {
+  id              String   @id @default(uuid())
+  clipId          String   @map("clip_id")
+  startTime       Float    @map("start_time")
+  endTime         Float    @map("end_time")
+  text            String
+  wordTimestamps  Json?    @map("word_timestamps")
+  style           Json     @default("{}")
+  orderIndex      Int      @default(0) @map("order_index")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  clip            Clip     @relation(fields: [clipId], references: [id], onDelete: Cascade)
+
+  @@index([clipId])
+  @@map("captions")
+}
+
+model CaptionStyle {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  name      String
+  isDefault Boolean  @default(false) @map("is_default")
+  style     Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("caption_styles")
+}
+
+// ============================================
+// JOBS
+// ============================================
+
+model Job {
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  projectId     String?   @map("project_id")
+  clipId        String?   @map("clip_id")
+  type          JobType
+  priority      Int       @default(0)
+  status        JobStatus @default(QUEUED)
+  progress      Float     @default(0)
+  inputData     Json      @map("input_data")
+  outputData    Json?     @map("output_data")
+  errorMessage  String?   @map("error_message")
+  workerId      String?   @map("worker_id")
+  startedAt     DateTime? @map("started_at")
+  completedAt   DateTime? @map("completed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project       Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  clip          Clip?     @relation(fields: [clipId], references: [id], onDelete: SetNull)
+  export        Export?
+
+  @@index([userId])
+  @@index([status])
+  @@index([type])
+  @@index([priority, createdAt])
+  @@map("jobs")
+}
+
+enum JobType {
+  DOWNLOAD
+  PROXY
+  TRANSCRIBE
+  EXPORT
+  AUTOCLIP
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// ============================================
+// EXPORTS
+// ============================================
+
+model Export {
+  id                String   @id @default(uuid())
+  userId            String   @map("user_id")
+  clipId            String   @map("clip_id")
+  jobId             String?  @unique @map("job_id")
+  exportKey         String?  @map("export_key")
+  format            String   @default("mp4")
+  resolution        String?
+  fileSizeBytes     BigInt?  @map("file_size_bytes")
+  durationSeconds   Float?   @map("duration_seconds")
+  watermarkEnabled  Boolean  @default(false) @map("watermark_enabled")
+  captionsBurned    Boolean  @default(false) @map("captions_burned")
+  subtitleKey       String?  @map("subtitle_key")
+  downloadCount     Int      @default(0) @map("download_count")
+  expiresAt         DateTime? @map("expires_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clip              Clip     @relation(fields: [clipId], references: [id], onDelete: Cascade)
+  job               Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([clipId])
+  @@index([expiresAt])
+  @@map("exports")
+}
+
+// ============================================
+// USAGE LOGS
+// ============================================
+
+model UsageLog {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([action])
+  @@map("usage_logs")
+}

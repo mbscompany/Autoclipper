@@ -1,0 +1,37 @@
+{
+  "name": "@autoclip/workers",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AutoClip video processing workers",
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node-dev --respawn src/index.ts",
+    "start": "node dist/index.js",
+    "worker:download": "ts-node-dev src/workers/download.worker.ts",
+    "worker:proxy": "ts-node-dev src/workers/proxy.worker.ts",
+    "worker:transcribe": "ts-node-dev src/workers/transcribe.worker.ts",
+    "worker:export": "ts-node-dev src/workers/export.worker.ts"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@prisma/client": "^5.0.0",
+    "axios": "^1.6.0",
+    "bullmq": "^5.0.0",
+    "dotenv": "^16.3.0",
+    "fluent-ffmpeg": "^2.1.2",
+    "ioredis": "^5.3.0",
+    "openai": "^4.0.0",
+    "oci-common": "^2.80.0",
+    "oci-objectstorage": "^2.80.0",
+    "oci-queue": "^2.80.0",
+    "winston": "^3.11.0"
+  },
+  "devDependencies": {
+    "@types/fluent-ffmpeg": "^2.1.21",
+    "@types/node": "^20.0.0",
+    "ts-node": "^10.9.0",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.0.0"
+  }
+}
